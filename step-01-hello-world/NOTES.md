@@ -25,18 +25,18 @@ The MCP endpoint is `http://localhost:8787/mcp`. To try it in the MCP Inspector,
 ## Test it
 
 ```bash
-npm run typecheck   # wrangler types && tsc
+npm run typecheck   # cf workers types && tsc
 npm test            # Vitest in the Workers runtime
 ```
 
 ## Deploy it
 
 ```bash
-npx wrangler login  # once; opens a browser
+npx cf login        # once; opens a browser
 npm run deploy
 ```
 
-Wrangler prints the Worker address. Add `/mcp` to it for the MCP URL, and add that URL as a connector in Claude (Customize, then Connectors, then Add custom connector, sign-in method "No sign-in") and in ChatGPT (Plugins, then Add custom MCP server, no authentication).
+The deploy prints the Worker address. Add `/mcp` to it for the MCP URL, and add that URL as a connector in Claude (Customize, then Connectors, then Add custom connector, sign-in method "No sign-in") and in ChatGPT (Plugins, then Add custom MCP server, no authentication).
 
 ## Notes
 

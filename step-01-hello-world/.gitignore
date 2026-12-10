@@ -2,5 +2,10 @@ node_modules/
 .wrangler/
 dist/
 .dev.vars
-worker-configuration.d.ts
 .DS_Store
+
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/

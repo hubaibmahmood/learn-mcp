@@ -16,7 +16,7 @@ const handler = createMcpHandler(createServer);
 export default {
 	fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 		// createMcpHandler serves /mcp itself and answers other paths with 404.
-		// Don't export the handler directly: Wrangler would treat it as a class.
+		// Don't export the handler directly: the Workers runtime would treat a function export as a class.
 		return handler(request, env, ctx);
 	},
 };
