@@ -54,16 +54,16 @@ Against the live URL this uses the real KV namespace, so delete any test notes a
 ## Test it
 
 ```bash
-npm run typecheck   # wrangler types && tsc
+npm run typecheck   # cf workers types && tsc
 npm test            # Vitest in the Workers runtime
 ```
 
 ## Deploy it
 
-Create the KV namespace once, then put its `id` in `wrangler.jsonc`:
+Create the KV namespace once, then put its `id` in `cloudflare.config.ts`:
 
 ```bash
-npx wrangler kv namespace create learn-mcp-step-02-notes
+npx cf kv namespaces create --title learn-mcp-step-02-notes
 ```
 
 ```bash
@@ -71,10 +71,6 @@ npm run deploy
 ```
 
 Redeploying uses the same command. The notes stay in KV.
-
-## Practice
-
-Practice: (write your answers here, for example 1 B, 2 D, 3 A, ...)
 
 ## Reflection
 
