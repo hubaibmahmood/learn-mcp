@@ -1,0 +1,3 @@
+# Copy to .dev.vars (git-ignored) and replace the placeholder. Used by `npm run dev` and `npm test`.
+# Generate a value with: openssl rand -base64 32
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
