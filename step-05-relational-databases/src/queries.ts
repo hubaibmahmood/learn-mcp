@@ -1,0 +1,142 @@
+// The ten business questions the model can ask. Each one is FIXED SQL written here, never SQL from
+// the model: the model picks a name and a row limit, nothing else. Every query takes the same two
+// parameters, $1 = the caller's company (from the verified token) and $2 = the row limit, and every
+// table in it is filtered by org_id.
+//
+// Revenue is quantity x unit_price on order_items: the price actually paid on each order.
+
+export const QUESTION_NAMES = [
+	"monthly_revenue",
+	"revenue_by_quarter",
+	"top_products_by_revenue",
+	"top_products_by_units",
+	"best_customers",
+	"revenue_by_category",
+	"revenue_by_city",
+	"average_order_value",
+	"repeat_customers",
+	"products_never_ordered",
+] as const;
+export type QuestionName = (typeof QUESTION_NAMES)[number];
+
+export const QUESTIONS: Record<QuestionName, { description: string; sql: string }> = {
+	monthly_revenue: {
+		description: "Revenue and number of orders for each month, oldest first.",
+		sql: `SELECT to_char(date_trunc('month', o.ordered_on), 'YYYY-MM') AS month,
+				count(DISTINCT o.order_id)::int AS orders,
+				sum(i.quantity * i.unit_price)::float8 AS revenue
+			FROM sales.orders o JOIN sales.order_items i ON i.org_id = o.org_id AND i.order_id = o.order_id
+			WHERE o.org_id = $1
+			GROUP BY 1 ORDER BY 1 LIMIT $2`,
+	},
+	revenue_by_quarter: {
+		description: "Revenue for each calendar quarter, oldest first.",
+		sql: `SELECT to_char(date_trunc('quarter', o.ordered_on), 'YYYY"-Q"Q') AS quarter,
+				sum(i.quantity * i.unit_price)::float8 AS revenue
+			FROM sales.orders o JOIN sales.order_items i ON i.org_id = o.org_id AND i.order_id = o.order_id
+			WHERE o.org_id = $1
+			GROUP BY 1 ORDER BY 1 LIMIT $2`,
+	},
+	top_products_by_revenue: {
+		description: "The products that earned the most revenue, best first.",
+		sql: `SELECT p.name AS product, c.name AS category, sum(i.quantity * i.unit_price)::float8 AS revenue
+			FROM sales.order_items i
+			JOIN sales.products p ON p.org_id = i.org_id AND p.product_id = i.product_id
+			JOIN sales.categories c ON c.org_id = p.org_id AND c.category_id = p.category_id
+			WHERE i.org_id = $1
+			GROUP BY p.product_id, p.name, c.name ORDER BY revenue DESC, p.name LIMIT $2`,
+	},
+	top_products_by_units: {
+		description: "The products that sold the most units, best first.",
+		sql: `SELECT p.name AS product, sum(i.quantity)::int AS units
+			FROM sales.order_items i
+			JOIN sales.products p ON p.org_id = i.org_id AND p.product_id = i.product_id
+			WHERE i.org_id = $1
+			GROUP BY p.product_id, p.name ORDER BY units DESC, p.name LIMIT $2`,
+	},
+	best_customers: {
+		description: "The customers who spent the most, with their city and number of orders, best first.",
+		sql: `SELECT cu.name AS customer, cu.city, count(DISTINCT o.order_id)::int AS orders,
+				sum(i.quantity * i.unit_price)::float8 AS spent
+			FROM sales.customers cu
+			JOIN sales.orders o ON o.org_id = cu.org_id AND o.customer_id = cu.customer_id
+			JOIN sales.order_items i ON i.org_id = o.org_id AND i.order_id = o.order_id
+			WHERE cu.org_id = $1
+			GROUP BY cu.customer_id, cu.name, cu.city ORDER BY spent DESC, cu.name LIMIT $2`,
+	},
+	revenue_by_category: {
+		description: "Revenue for each product category, best first.",
+		sql: `SELECT c.name AS category, sum(i.quantity * i.unit_price)::float8 AS revenue
+			FROM sales.order_items i
+			JOIN sales.products p ON p.org_id = i.org_id AND p.product_id = i.product_id
+			JOIN sales.categories c ON c.org_id = p.org_id AND c.category_id = p.category_id
+			WHERE i.org_id = $1
+			GROUP BY c.category_id, c.name ORDER BY revenue DESC, c.name LIMIT $2`,
+	},
+	revenue_by_city: {
+		description: "Revenue for each customer city, best first.",
+		sql: `SELECT cu.city, sum(i.quantity * i.unit_price)::float8 AS revenue
+			FROM sales.customers cu
+			JOIN sales.orders o ON o.org_id = cu.org_id AND o.customer_id = cu.customer_id
+			JOIN sales.order_items i ON i.org_id = o.org_id AND i.order_id = o.order_id
+			WHERE cu.org_id = $1
+			GROUP BY cu.city ORDER BY revenue DESC, cu.city LIMIT $2`,
+	},
+	average_order_value: {
+		description: "The average value of an order, plus the number of orders and the total revenue (one row).",
+		sql: `SELECT count(*)::int AS orders, sum(total)::float8 AS revenue, round(avg(total), 2)::float8 AS average_order_value
+			FROM (
+				SELECT sum(i.quantity * i.unit_price) AS total
+				FROM sales.orders o JOIN sales.order_items i ON i.org_id = o.org_id AND i.order_id = o.order_id
+				WHERE o.org_id = $1 GROUP BY o.order_id
+			) AS per_order
+			LIMIT $2`,
+	},
+	repeat_customers: {
+		description: "Customers who ordered more than once, with their number of orders and first and last order dates, most orders first.",
+		sql: `SELECT cu.name AS customer, count(*)::int AS orders,
+				to_char(min(o.ordered_on), 'YYYY-MM-DD') AS first_order, to_char(max(o.ordered_on), 'YYYY-MM-DD') AS last_order
+			FROM sales.customers cu JOIN sales.orders o ON o.org_id = cu.org_id AND o.customer_id = cu.customer_id
+			WHERE cu.org_id = $1
+			GROUP BY cu.customer_id, cu.name HAVING count(*) > 1 ORDER BY orders DESC, cu.name LIMIT $2`,
+	},
+	products_never_ordered: {
+		description: "Products in the catalog that no order contains.",
+		sql: `SELECT p.name AS product, c.name AS category, p.list_price::float8 AS list_price
+			FROM sales.products p
+			JOIN sales.categories c ON c.org_id = p.org_id AND c.category_id = p.category_id
+			WHERE p.org_id = $1
+			AND NOT EXISTS (SELECT 1 FROM sales.order_items i WHERE i.org_id = p.org_id AND i.product_id = p.product_id)
+			ORDER BY p.name LIMIT $2`,
+	},
+};
+
+// The same three questions asked of the flat table (staging.flat_sales_1nf), for compare_designs.
+// It is the OLD design, so it groups by the text in each row: that is exactly what goes wrong.
+export const FLAT_QUESTION_NAMES = ["best_customers", "revenue_by_city", "revenue_by_category"] as const;
+export type FlatQuestionName = (typeof FLAT_QUESTION_NAMES)[number];
+
+export const FLAT_QUESTIONS: Record<FlatQuestionName, string> = {
+	best_customers: `SELECT customer_name AS customer, customer_city AS city, count(DISTINCT order_no)::int AS orders,
+			sum(quantity * unit_price)::float8 AS spent
+		FROM staging.flat_sales_1nf WHERE org_id = $1
+		GROUP BY customer_name, customer_city ORDER BY spent DESC, customer_name LIMIT $2`,
+	revenue_by_city: `SELECT customer_city AS city, sum(quantity * unit_price)::float8 AS revenue
+		FROM staging.flat_sales_1nf WHERE org_id = $1
+		GROUP BY customer_city ORDER BY revenue DESC, customer_city LIMIT $2`,
+	revenue_by_category: `SELECT category, sum(quantity * unit_price)::float8 AS revenue
+		FROM staging.flat_sales_1nf WHERE org_id = $1
+		GROUP BY category ORDER BY revenue DESC, category LIMIT $2`,
+};
+
+// Facts the flat design stores more than once, so they can disagree.
+export const ANOMALY_SQL = {
+	customersWithSeveralCities: `SELECT customer_email AS email, array_agg(DISTINCT customer_city ORDER BY customer_city) AS cities
+		FROM staging.flat_sales_1nf WHERE org_id = $1
+		GROUP BY customer_email HAVING count(DISTINCT customer_city) > 1 ORDER BY customer_email LIMIT 20`,
+	// Rows of the ORIGINAL spreadsheet that put several products in one cell.
+	multiProductRows: `SELECT count(*)::int AS rows FROM staging.flat_sales WHERE org_id = $1 AND product_name LIKE '%; %'`,
+	// The same customer repeated on this many rows, so renaming them means updating all of them.
+	rowsPerCustomer: `SELECT round(count(*)::numeric / NULLIF(count(DISTINCT customer_email), 0), 1)::float8 AS rows_per_customer
+		FROM staging.flat_sales_1nf WHERE org_id = $1`,
+} as const;
