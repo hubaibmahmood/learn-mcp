@@ -1,0 +1,25 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { createMcpHandler } from "agents/mcp/server";
+import { env } from "cloudflare:workers";
+import { registerMembersTool } from "./members";
+import { registerOrderTools } from "./order-tools";
+import { registerSalesTools } from "./sales-tools";
+import { registerWhoami } from "./whoami";
+
+// Builds a brand-new McpServer. The handler calls this for EVERY request, so no
+// server object (and nothing about a request) is ever shared between callers.
+// The sales data lives in Neon Postgres and the sign-in data in D1, never in this Worker's memory.
+function createServer(): McpServer {
+	const server = new McpServer({ name: "learn-mcp-step-06", version: "1.0.0" });
+	// Tools reach the database only through forTenant (src/for-tenant.ts), which reads the Hyperdrive connection string
+	// when a tool runs, not when the server is built, so a request that never touches the database never needs it.
+	registerSalesTools(server);
+	registerOrderTools(server);
+	registerWhoami(server);
+	registerMembersTool(server, env.DB);
+	return server;
+}
+
+// Created once, when the Worker starts. It holds no request data, only the factory.
+// It does NOT check who is calling: index.ts only reaches it after the sign-in check.
+export const mcpHandler = createMcpHandler(createServer);
