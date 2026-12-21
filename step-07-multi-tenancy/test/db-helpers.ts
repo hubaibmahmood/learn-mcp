@@ -32,3 +32,18 @@ export async function withRole<T>(role: "owner" | "connector", work: (client: pg
 		await client.end();
 	}
 }
+
+// The same, for the DEDICATED database: a superuser connection, for arranging data and looking at what is really stored there.
+export async function withDedicatedDb<T>(work: (client: pg.Client) => Promise<T>): Promise<T> {
+	const client = new pg.Client({ connectionString: inject("dedicatedAdminUrl") });
+	client.on("error", () => {});
+	await client.connect();
+	try {
+		return await work(client);
+	} finally {
+		await client.end();
+	}
+}
+export const seedDedicatedCompany = (orgId: string) => withDedicatedDb((client) => copyDemoSales(client, orgId));
+export const dedicatedQuery = <T extends Record<string, unknown> = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+	withDedicatedDb(async (client) => (await client.query<T>(sql, params)).rows);

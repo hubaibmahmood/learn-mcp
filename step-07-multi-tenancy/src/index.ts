@@ -1,16 +1,12 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { env } from "cloudflare:workers";
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import { type Auth, createAuth } from "./auth";
-import { type Caller, callerSchema, identitySchema } from "./caller";
+import { getAuth } from "./auth-instance";
+import { lookupPlacement } from "./for-tenant";
 import { getMemberRole } from "./membership";
 import { mcpHandler } from "./mcp";
-import { consentPage, loginPage, selectCompanyPage } from "./pages";
-
-// Built once, the first time it is needed (env isn't read until then). It keeps no
-// per-request data: users and sessions live in D1.
-let auth: Auth | undefined;
-const getAuth = () => (auth ??= createAuth(env));
+import { acceptInvitation, acceptInvitationPage, consentPage, loginPage, selectCompanyPage } from "./pages";
+import { resolveTenant } from "./tenant";
 
 // A JSON-RPC error body, the same shape requireMcpAuth uses for its 401.
 function jsonRpcError(status: number, message: string): Response {
@@ -29,19 +25,16 @@ export default {
 			const protectedMcp = requireMcpAuth(
 				getAuth(),
 				async (req, claims) => {
-					// The verified token says WHO (sub) and WHICH COMPANY (org_id, chosen when the app
-					// connected). Neither can be changed by a tool argument.
-					const identity = identitySchema.safeParse({ userId: claims.sub, orgId: claims.org_id });
-					if (!identity.success) {
-						return jsonRpcError(403, "This sign-in has no company. Remove the connector, add it again and choose a company.");
-					}
-					// The ROLE is not in the token: it is looked up now, so a removal or demotion
-					// takes effect on the next request even though the token is still valid.
-					const role = await getMemberRole(workerEnv.DB, identity.data.userId, identity.data.orgId);
-					if (!role) return jsonRpcError(403, "You are no longer a member of this company.");
-
-					// The one place a Caller is built, checked against the same rules getCaller uses.
-					const caller: Caller = callerSchema.parse({ ...identity.data, role });
+					// The verified token says WHO (sub) and WHICH COMPANY (org_id, chosen when the app connected). Neither can be
+					// changed by a tool argument. The ROLE is not in the token: resolveTenant looks it up now, so a removal or
+					// demotion takes effect on the next request even though the token is still valid. It also looks up where the company's data lives (its tier and database).
+					const resolved = await resolveTenant(
+						{ getRole: (userId, orgId) => getMemberRole(workerEnv.DB, userId, orgId), getPlacement: lookupPlacement },
+						claims,
+						crypto.randomUUID(),
+					);
+					if (!resolved.ok) return jsonRpcError(resolved.status, resolved.message);
+					const tenant = resolved.tenant;
 					const authInfo: AuthInfo = {
 						// Tools never need the raw token (and must never forward it to another service).
 						token: "",
@@ -49,7 +42,7 @@ export default {
 						scopes: typeof claims.scope === "string" ? claims.scope.split(" ") : [],
 						expiresAt: claims.exp,
 						resource: new URL(resource),
-						extra: { caller },
+						extra: { tenant },
 					};
 					return mcpHandler.fetch(req, { authInfo });
 				},
@@ -63,6 +56,8 @@ export default {
 		if (pathname === "/login") return loginPage();
 		if (pathname === "/consent") return consentPage();
 		if (pathname === "/select-company") return selectCompanyPage();
+		// An invited person opens the link an admin gave them, signs in, and joins as the invitation says.
+		if (pathname === "/accept-invitation") return request.method === "POST" ? acceptInvitation(request, workerEnv.BETTER_AUTH_URL) : acceptInvitationPage();
 		return new Response("Not found", { status: 404 });
 	},
 };

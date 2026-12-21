@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Caller } from "../src/caller";
+import type { Caller } from "./helpers";
 import { query, seedCompany, withDb } from "./db-helpers";
 import { callToolAs } from "./helpers";
 
@@ -122,8 +122,21 @@ describe("list_orders", () => {
 		expect(mine.reduce((s, o) => s + o.total, 0)).toBeGreaterThan((await allPages(demo, {}, 25)).orders.reduce((s, o) => s + o.total, 0) * 1.9);
 		expect(demoIds.size).toBeGreaterThan(0);
 		const demoFirst = await callToolAs(demo, "list_orders", { limit: 3 });
+		// Another company's cursor is refused outright, with the same message as any invalid cursor.
 		const crossed = await callToolAs(empty, "list_orders", { limit: 3, cursor: demoFirst.structuredContent.nextCursor });
-		expect(crossed.structuredContent.orders).toEqual([]);
+		expect(crossed.isError).toBe(true);
+		expect(crossed.content[0]!.text).toContain("not valid");
+		expect(crossed.structuredContent).toBeUndefined();
+		// So is the cursor of another PERSON in the same company, while its owner can still use it.
+		const colleague: Caller = { ...demo, userId: "user_colleague" };
+		const stolen = await callToolAs(colleague, "list_orders", { limit: 3, cursor: demoFirst.structuredContent.nextCursor });
+		expect(stolen.isError).toBe(true);
+		const own = await callToolAs(demo, "list_orders", { limit: 3, cursor: demoFirst.structuredContent.nextCursor });
+		expect(own.isError).toBeUndefined();
+		expect(own.structuredContent.orders.length).toBeGreaterThan(0);
+		// And a cursor made the old way, from just a date and an order number, is not accepted.
+		const old = btoa(JSON.stringify({ d: "2026-12-01", i: 5 })).replace(/=+$/, "");
+		expect((await callToolAs(demo, "list_orders", { limit: 3, cursor: old })).isError).toBe(true);
 	});
 
 	it("says so plainly for a company with no orders", async () => {

@@ -1,6 +1,6 @@
 import pg from "pg";
 import { inject } from "vitest";
-import type { Caller } from "../src/caller";
+import type { Caller } from "./helpers";
 import { ANOMALY_SQL, FLAT_QUESTION_NAMES, FLAT_QUESTIONS, LIST_ORDERS_SQL, QUESTION_NAMES, QUESTIONS, SUMMARY_BY, SUMMARY_SQL, SUMMARY_TOTAL_SQL } from "../src/queries";
 import { query, seedCompany, withDb, withRole } from "./db-helpers";
 import { callToolAs } from "./helpers";

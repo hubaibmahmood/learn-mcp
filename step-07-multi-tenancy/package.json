@@ -10,6 +10,7 @@
     "typecheck": "cf workers types && tsc",
     "test": "vitest run",
     "db:migrate": "node --env-file-if-exists=.db.env db/migrate.ts",
+    "db:migrate-all": "node --env-file-if-exists=.db.env db/migrate-all.ts",
     "db:seed": "node --env-file-if-exists=.db.env db/seed.ts"
   },
   "dependencies": {
@@ -30,7 +31,7 @@
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "auth": "1.7.30",
-    "cf": "^1.1.0",
+    "cf": "^1.2.0",
     "typescript": "7.0.2",
     "vite": "^8.4.2",
     "vitest": "5.1.2"

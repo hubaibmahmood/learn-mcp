@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Caller } from "../src/caller";
+import type { Caller } from "./helpers";
 import { QUESTION_NAMES } from "../src/queries";
 import { query, seedCompany, withDb } from "./db-helpers";
 import { callToolAs, rpcAs } from "./helpers";
@@ -25,7 +25,7 @@ describe("tool list", () => {
 	it("offers the sales tools and no longer any notes tools", async () => {
 		const { result } = await rpcAs(demo, "tools/list", {});
 		const names = result.tools.map((t: { name: string }) => t.name).sort();
-		expect(names).toEqual(["answer_business_question", "compare_designs", "create_order", "describe_schema", "get_sales_summary", "list_company_members", "list_orders", "whoami"]);
+		expect(names).toEqual(["answer_business_question", "compare_designs", "create_order", "describe_schema", "get_company_settings", "get_sales_summary", "invite_member", "list_company_members", "list_my_companies", "list_orders", "remove_member", "update_company_settings", "whoami"]);
 		for (const tool of result.tools.filter((t: { name: string }) => ["answer_business_question", "compare_designs", "describe_schema"].includes(t.name))) {
 			expect(tool.annotations.readOnlyHint).toBe(true);
 			// No tool takes a company, a user or SQL as input.

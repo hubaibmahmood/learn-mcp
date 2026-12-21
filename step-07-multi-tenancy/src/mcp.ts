@@ -1,9 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
+import { getAdapter } from "./auth-instance";
+import { registerCompanyTools } from "./company";
 import { registerMembersTool } from "./members";
 import { registerOrderTools } from "./order-tools";
 import { registerSalesTools } from "./sales-tools";
+import { registerSettingsTools } from "./settings";
 import { registerWhoami } from "./whoami";
 
 // Builds a brand-new McpServer. The handler calls this for EVERY request, so no
@@ -17,6 +20,8 @@ function createServer(): McpServer {
 	registerOrderTools(server);
 	registerWhoami(server);
 	registerMembersTool(server, env.DB);
+	registerCompanyTools(server, env.DB, getAdapter);
+	registerSettingsTools(server);
 	return server;
 }
 

@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getCaller } from "./caller";
+import { getTenant } from "./tenant";
 
 const MAX_MEMBERS = 100;
 
@@ -21,8 +21,8 @@ export function registerMembersTool(server: McpServer, db: D1Database): void {
 			annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 		},
 		async (_args, ctx) => {
-			const caller = getCaller(ctx);
-			if (caller.role !== "admin") {
+			const tenant = getTenant(ctx);
+			if (tenant.role !== "admin") {
 				return {
 					isError: true as const,
 					content: [{ type: "text" as const, text: "403 Forbidden: only a company admin can list the members. Ask an admin of your company to do it. Retrying will not help." }],
@@ -34,7 +34,7 @@ export function registerMembersTool(server: McpServer, db: D1Database): void {
 					 FROM member m JOIN user u ON u.id = m.userId
 					 WHERE m.organizationId = ? ORDER BY m.createdAt LIMIT ?`,
 				)
-				.bind(caller.orgId, MAX_MEMBERS)
+				.bind(tenant.orgId, MAX_MEMBERS)
 				.all<{ userId: string; name: string; email: string; role: string }>();
 			return {
 				content: [{ type: "text" as const, text: `${results.length} member(s):\n${results.map((m) => `- ${m.name} <${m.email}> (${m.role})`).join("\n")}` }],

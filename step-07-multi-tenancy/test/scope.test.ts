@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { migrationStatements } from "./helpers";
-import type { Caller } from "../src/caller";
+import type { Caller } from "./helpers";
 import { callToolAs, env } from "./helpers";
 
 // Two people in one company, plus one person in another company.

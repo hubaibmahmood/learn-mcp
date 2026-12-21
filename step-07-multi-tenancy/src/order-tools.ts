@@ -1,6 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { getCaller } from "./caller";
+import { openCursor, sealCursor } from "./cursor";
+import { getTenant } from "./tenant";
 import { forTenant } from "./for-tenant";
 import { describeFailure } from "./sales-tools";
 import { LIST_ORDERS_SQL, SUMMARY_BY, SUMMARY_SQL, SUMMARY_TOTAL_SQL } from "./queries";
@@ -42,18 +44,15 @@ function databaseError(error: unknown) {
 }
 const userError = (text: string) => ({ isError: true as const, content: [{ type: "text" as const, text }] });
 
-// A cursor says where the last page ended: that order's date and id. It is opaque to the model (it only passes it
-// back) and holds nothing about a company, so it can't be used to reach another company's rows.
+// A cursor says where the last page ended: that order's date and id. It is opaque to the model (it only passes it back)
+// and it is SEALED (src/cursor.ts): it records the company, the person and the tool it was made for, so it is refused for
+// anyone else, and for a made-up or edited one, or one more than an hour old.
 const cursorSchema = z.object({ d: day, i: z.number().int().positive() });
-const encodeCursor = (last: { ordered_on: string; order_id: number }) => btoa(JSON.stringify({ d: last.ordered_on, i: last.order_id })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-function decodeCursor(cursor: string): { d: string; i: number } | null {
-	try {
-		const base64 = cursor.replace(/-/g, "+").replace(/_/g, "/");
-		const parsed = cursorSchema.safeParse(JSON.parse(atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4))));
-		return parsed.success ? parsed.data : null;
-	} catch {
-		return null;
-	}
+const sealPosition = (owner: { orgId: string; userId: string }, last: { ordered_on: string; order_id: number }) =>
+	sealCursor(env.BETTER_AUTH_SECRET, owner, "list_orders", { d: last.ordered_on, i: last.order_id });
+async function decodeCursor(owner: { orgId: string; userId: string }, cursor: string): Promise<{ d: string; i: number } | null> {
+	const parsed = cursorSchema.safeParse(await openCursor(env.BETTER_AUTH_SECRET, owner, "list_orders", cursor));
+	return parsed.success ? parsed.data : null;
 }
 
 const MAX_PAGE = 25;
@@ -80,7 +79,7 @@ export function registerOrderTools(server: McpServer): void {
 					customer: filterText("Part of the customer's name (not case sensitive), or their exact email address."),
 					product: filterText("Part of a product name (not case sensitive). Matches orders that contain that product."),
 					limit: z.number().int().min(1, "limit must be at least 1").max(MAX_PAGE, `limit is at most ${MAX_PAGE}`).default(10).describe(`Orders per page (1 to ${MAX_PAGE}). Defaults to 10.`),
-					cursor: z.string().max(200).optional().describe("nextCursor from the previous page, with the same filters. Leave out for the first page."),
+					cursor: z.string().max(512).optional().describe("nextCursor from the previous page, with the same filters. Leave out for the first page."),
 				})
 				.refine(fromBeforeTo, rangeMessage),
 			outputSchema: z.object({
@@ -100,15 +99,15 @@ export function registerOrderTools(server: McpServer): void {
 			annotations,
 		},
 		async ({ from, to, customer, product, limit, cursor }, ctx) => {
-			const caller = getCaller(ctx);
-			const after = cursor === undefined ? null : decodeCursor(cursor);
+			const tenant = getTenant(ctx);
+			const after = cursor === undefined ? null : await decodeCursor(tenant, cursor);
 			if (cursor !== undefined && !after) {
-				return userError("That cursor is not valid. Use the nextCursor from the previous page exactly as given, or leave cursor out to start from the first page.");
+				return userError("That cursor is not valid, or it has expired. Use the nextCursor from the previous page exactly as given, or leave cursor out to start from the first page.");
 			}
 			try {
 				const result = await forTenant(ctx, (client) =>
 					client.query<{ order_id: number; order_no: string; ordered_on: string; customer: string; city: string; items: number; total: number }>(LIST_ORDERS_SQL, [
-						caller.orgId,
+						tenant.orgId,
 						from ?? null,
 						to ?? null,
 						literal(customer),
@@ -121,7 +120,7 @@ export function registerOrderTools(server: McpServer): void {
 				const hasMore = result.rows.length > limit;
 				const page = result.rows.slice(0, limit);
 				const orders = page.map((r) => ({ orderId: r.order_id, orderNo: r.order_no, orderedOn: r.ordered_on, customer: r.customer, city: r.city, items: r.items, total: r.total }));
-				const nextCursor = hasMore ? encodeCursor(page[page.length - 1]!) : undefined;
+				const nextCursor = hasMore ? await sealPosition(tenant, page[page.length - 1]!) : undefined;
 				const text = orders.length
 					? `${orders.length} order(s), newest first${nextCursor ? `. More orders match: pass nextCursor "${nextCursor}" with the same filters for the next page` : ". That is the last page"}.\n${JSON.stringify(orders)}`
 					: cursor ? "No more orders match these filters." : "No orders match these filters.";
@@ -156,10 +155,10 @@ export function registerOrderTools(server: McpServer): void {
 			annotations,
 		},
 		async ({ group_by, from, to, limit }, ctx) => {
-			const caller = getCaller(ctx);
+			const tenant = getTenant(ctx);
 			try {
 				const { rows, total } = await forTenant(ctx, async (client) => {
-					const params = [caller.orgId, from ?? null, to ?? null];
+					const params = [tenant.orgId, from ?? null, to ?? null];
 					const groups = await client.query<Record<string, string | number>>(SUMMARY_SQL[group_by], [...params, limit + 1]);
 					const totals = await client.query<{ orders: number; units: number | null; revenue: number | null }>(SUMMARY_TOTAL_SQL, params);
 					return { rows: groups.rows, total: totals.rows[0] };
@@ -217,7 +216,7 @@ export function registerOrderTools(server: McpServer): void {
 			annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
 		},
 		async ({ customer, items, ordered_on }, ctx) => {
-			const caller = getCaller(ctx);
+			const tenant = getTenant(ctx);
 			const today = new Date().toISOString().slice(0, 10);
 			if (ordered_on !== undefined && ordered_on > today) {
 				return userError(`ordered_on is ${ordered_on}, which is in the future (today is ${today}). Use today's date or an earlier one, or leave ordered_on out.`);
@@ -227,11 +226,11 @@ export function registerOrderTools(server: McpServer): void {
 				const order = await forTenant(ctx, async (client) => {
 					// One order at a time per company, so two orders created together get different numbers.
 					// The lock is released by COMMIT or ROLLBACK.
-					await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`sales.orders:${caller.orgId}`]);
+					await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`sales.orders:${tenant.orgId}`]);
 
 					const found = await client.query<{ customer_id: number; name: string; email: string }>(
 						"SELECT customer_id, name, email FROM sales.customers WHERE org_id = $1 AND (lower(email) = lower($2) OR lower(name) = lower($2)) ORDER BY customer_id LIMIT 2",
-						[caller.orgId, customer],
+						[tenant.orgId, customer],
 					);
 					if (found.rows.length === 0) {
 						throw new Rejected(`No customer matches "${customer}". Use the customer's exact email or full name; customers can be seen with list_orders or answer_business_question (best_customers).`);
@@ -242,20 +241,20 @@ export function registerOrderTools(server: McpServer): void {
 					const who = found.rows[0]!;
 
 					const names = items.map((i) => i.product.toLowerCase());
-					const products = await client.query<{ product_id: number; name: string }>("SELECT product_id, name FROM sales.products WHERE org_id = $1 AND lower(name) = ANY($2::text[])", [caller.orgId, names]);
+					const products = await client.query<{ product_id: number; name: string }>("SELECT product_id, name FROM sales.products WHERE org_id = $1 AND lower(name) = ANY($2::text[])", [tenant.orgId, names]);
 					const byName = new Map(products.rows.map((p) => [p.name.toLowerCase(), p]));
 					const unknown = items.filter((i) => !byName.has(i.product.toLowerCase())).map((i) => `"${i.product}"`);
 					if (unknown.length) {
-						const known = await client.query<{ name: string }>("SELECT name FROM sales.products WHERE org_id = $1 ORDER BY name LIMIT 30", [caller.orgId]);
+						const known = await client.query<{ name: string }>("SELECT name FROM sales.products WHERE org_id = $1 ORDER BY name LIMIT 30", [tenant.orgId]);
 						throw new Rejected(
 							`No product matches ${unknown.join(", ")}. Nothing was created. Product names that exist: ${known.rows.map((p) => p.name).join(", ") || "none yet"}. Use these exact names.`,
 						);
 					}
 
-					const next = await client.query<{ order_id: number }>("SELECT coalesce(max(order_id), 0) + 1 AS order_id FROM sales.orders WHERE org_id = $1", [caller.orgId]);
+					const next = await client.query<{ order_id: number }>("SELECT coalesce(max(order_id), 0) + 1 AS order_id FROM sales.orders WHERE org_id = $1", [tenant.orgId]);
 					const orderId = next.rows[0]!.order_id;
 					const orderNo = `SO-${String(orderId).padStart(4, "0")}`;
-					await client.query("INSERT INTO sales.orders (org_id, order_id, order_no, customer_id, ordered_on) VALUES ($1, $2, $3, $4, $5::date)", [caller.orgId, orderId, orderNo, who.customer_id, orderedOn]);
+					await client.query("INSERT INTO sales.orders (org_id, order_id, order_no, customer_id, ordered_on) VALUES ($1, $2, $3, $4, $5::date)", [tenant.orgId, orderId, orderNo, who.customer_id, orderedOn]);
 					// The price is copied from the product row by the database in this same statement: what the order costs is what the list said at this moment.
 					const lines = await client.query<{ product_id: number; quantity: number; unit_price: number }>(
 						`INSERT INTO sales.order_items (org_id, order_id, product_id, quantity, unit_price)
@@ -263,7 +262,7 @@ export function registerOrderTools(server: McpServer): void {
 						 FROM unnest($3::int[], $4::int[]) AS t(product_id, quantity)
 						 JOIN sales.products p ON p.org_id = $1::text AND p.product_id = t.product_id
 						 RETURNING product_id, quantity, unit_price::float8 AS unit_price`,
-						[caller.orgId, orderId, items.map((i) => byName.get(i.product.toLowerCase())!.product_id), items.map((i) => i.quantity)],
+						[tenant.orgId, orderId, items.map((i) => byName.get(i.product.toLowerCase())!.product_id), items.map((i) => i.quantity)],
 					);
 					const nameById = new Map(products.rows.map((p) => [p.product_id, p.name]));
 					const lineItems = lines.rows

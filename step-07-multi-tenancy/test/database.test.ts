@@ -16,6 +16,9 @@ describe("migrations", () => {
 			"0005_connector_role.sql",
 			"0006_row_level_security.sql",
 			"0007_rename_connector_role.sql",
+			"0008_tenants.sql",
+			"0009_dedicated_databases.sql",
+			"0010_company_settings.sql",
 		]);
 	});
 });

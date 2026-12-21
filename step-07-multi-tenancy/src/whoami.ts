@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { getCaller } from "./caller";
+import { getTenant } from "./tenant";
 
 // A small tool that shows what the server knows about the person calling. It is how you
 // check, in Claude or ChatGPT, that sign-in, the chosen company and the role really arrive.
@@ -20,10 +20,10 @@ export function registerWhoami(server: McpServer): void {
 			annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 		},
 		async (_args, ctx) => {
-			const caller = getCaller(ctx);
+			const tenant = getTenant(ctx);
 			return {
-				content: [{ type: "text", text: `Signed in as user ${caller.userId}, company ${caller.orgId}, role ${caller.role}.` }],
-				structuredContent: caller,
+				content: [{ type: "text", text: `Signed in as user ${tenant.userId}, company ${tenant.orgId}, role ${tenant.role}.` }],
+				structuredContent: { userId: tenant.userId, orgId: tenant.orgId, role: tenant.role },
 			};
 		},
 	);

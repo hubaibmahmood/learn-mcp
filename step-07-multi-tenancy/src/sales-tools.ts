@@ -1,13 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { Client } from "pg";
 import { z } from "zod";
-import { getCaller } from "./caller";
+import { getTenant } from "./tenant";
 import { forTenant } from "./for-tenant";
 import { ANOMALY_SQL, FLAT_QUESTION_NAMES, FLAT_QUESTIONS, QUESTION_NAMES, QUESTIONS } from "./queries";
 
 // Three READ-ONLY tools over the sales database. None of them accepts SQL, a company or a user:
 // the model chooses among fixed queries, and the company comes from the verified sign-in
-// (getCaller), so a model can only ever see its own company's rows. Tools are written for the
+// (getTenant), so a model can only ever see its own company's rows. Tools are written for the
 // model, so each description says what the tool is for and when NOT to use it.
 
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -56,7 +56,7 @@ export function registerSalesTools(server: McpServer): void {
 			annotations,
 		},
 		async ({ schema }, ctx) => {
-			getCaller(ctx); // structure is not company data, but only signed-in people get it
+			getTenant(ctx); // structure is not company data, but only signed-in people get it
 			try {
 				const tables = await forTenant(ctx, (client) => readSchema(client, schema));
 				const text = tables
@@ -82,9 +82,9 @@ export function registerSalesTools(server: McpServer): void {
 			annotations,
 		},
 		async ({ question, limit }, ctx) => {
-			const caller = getCaller(ctx);
+			const tenant = getTenant(ctx);
 			try {
-				const result = await forTenant(ctx, (client) => client.query(QUESTIONS[question].sql, [caller.orgId, limit]));
+				const result = await forTenant(ctx, (client) => client.query(QUESTIONS[question].sql, [tenant.orgId, limit]));
 				const structured = { question, description: QUESTIONS[question].description, rows: result.rows };
 				const text = result.rows.length ? `${question}: ${result.rows.length} row(s)\n${asText(result.rows)}` : `${question}: no rows. This company has no matching sales yet.`;
 				return { content: [{ type: "text" as const, text }], structuredContent: structured };
@@ -117,14 +117,14 @@ export function registerSalesTools(server: McpServer): void {
 			annotations,
 		},
 		async ({ question, limit }, ctx) => {
-			const caller = getCaller(ctx);
+			const tenant = getTenant(ctx);
 			try {
 				const out = await forTenant(ctx, async (client) => {
-					const flat = await client.query(FLAT_QUESTIONS[question], [caller.orgId, limit]);
-					const normalized = await client.query(QUESTIONS[question].sql, [caller.orgId, limit]);
-					const cities = await client.query<{ email: string; cities: string[] }>(ANOMALY_SQL.customersWithSeveralCities, [caller.orgId]);
-					const multi = await client.query<{ rows: number }>(ANOMALY_SQL.multiProductRows, [caller.orgId]);
-					const repeat = await client.query<{ rows_per_customer: number | null }>(ANOMALY_SQL.rowsPerCustomer, [caller.orgId]);
+					const flat = await client.query(FLAT_QUESTIONS[question], [tenant.orgId, limit]);
+					const normalized = await client.query(QUESTIONS[question].sql, [tenant.orgId, limit]);
+					const cities = await client.query<{ email: string; cities: string[] }>(ANOMALY_SQL.customersWithSeveralCities, [tenant.orgId]);
+					const multi = await client.query<{ rows: number }>(ANOMALY_SQL.multiProductRows, [tenant.orgId]);
+					const repeat = await client.query<{ rows_per_customer: number | null }>(ANOMALY_SQL.rowsPerCustomer, [tenant.orgId]);
 					return {
 						question,
 						flat: flat.rows,

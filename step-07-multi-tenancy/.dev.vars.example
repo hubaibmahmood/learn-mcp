@@ -4,3 +4,5 @@ BETTER_AUTH_SECRET=replace-with-a-long-random-string
 # The Neon connection string of your DEV branch, as the owner or stockroom_step7_app role. `npm run dev` gives it to Hyperdrive locally. `npm test` does not use it:
 # the tests create their own database.
 DATABASE_URL=postgres://user:password@ep-example-123456-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
+# The enterprise (dedicated) company's database for `npm run dev`: a connection string to the `enterprise` database.
+DATABASE_URL_ENTERPRISE=postgres://user:password@ep-example-123456-pooler.us-east-2.aws.neon.tech/enterprise?sslmode=require

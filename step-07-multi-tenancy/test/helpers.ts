@@ -1,11 +1,19 @@
 /// <reference types="vite/client" />
 import { env } from "cloudflare:test";
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import type { Caller } from "../src/caller";
+import type { Tenant } from "../src/tenant";
 import { mcpHandler } from "../src/mcp";
 
-// What index.ts hands to the MCP handler after the sign-in check, for a made-up caller.
-export const authFor = (caller: Caller): AuthInfo => ({ token: "", clientId: "test-app", scopes: [], extra: { caller } });
+// A made-up person in a made-up company. The rest of the tenant context (tier, requestId) is filled in below.
+// Left out, the company is on the shared tier; give tier "dedicated" and a databaseBinding to put it on its own database.
+export type Caller = Pick<Tenant, "userId" | "orgId" | "role"> & { tier?: Tenant["tier"]; databaseBinding?: string | null };
+
+// What index.ts hands to the MCP handler after the sign-in check, for a made-up caller on the shared tier.
+export const tenantFor = (caller: Caller): Tenant => {
+	const tier = caller.tier ?? "shared";
+	return { userId: caller.userId, orgId: caller.orgId, role: caller.role, tier, databaseBinding: tier === "dedicated" ? (caller.databaseBinding ?? "HYPERDRIVE_ENTERPRISE") : null, requestId: `test-${caller.userId}` } as Tenant;
+};
+export const authFor = (caller: Caller): AuthInfo => ({ token: "", clientId: "test-app", scopes: [], extra: { tenant: tenantFor(caller) } });
 
 export const TEST_CALLER: Caller = { userId: "user_test", orgId: "org_test", role: "admin" };
 

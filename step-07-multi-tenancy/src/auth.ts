@@ -18,7 +18,7 @@ export type AuthEnv = {
 // built. This is the one call it makes, typed by hand so TypeScript doesn't loop.
 type CompanyApi = {
 	$context: Promise<{
-		adapter: { findOne(args: { model: string; where: { field: string; value: string }[] }): Promise<{ organizationId: string } | null> };
+		adapter: { findOne(args: { model: string; where: { field: string; value: string }[] }): Promise<Record<string, any> | null> };
 	}>;
 	api: { createOrganization(args: { body: { name: string; slug: string; userId: string } }): Promise<{ id: string } | null> };
 };
@@ -100,8 +100,11 @@ export function createAuth(env: AuthEnv) {
 							where: [{ field: "userId", value: session.userId }],
 						});
 						if (existing) return { data: { ...session, activeOrganizationId: existing.organizationId } };
+						// Named after the person, so a picker that lists several companies shows who is who.
+						const person = await (await api.$context).adapter.findOne({ model: "user", where: [{ field: "id", value: session.userId }] });
+						const label = typeof person?.name === "string" && person.name.trim() ? person.name.trim().slice(0, 60) : "Personal";
 						const company = await api.api.createOrganization({
-							body: { name: "Personal company", slug: `personal-${session.userId.toLowerCase()}`, userId: session.userId },
+							body: { name: `${label}'s company`, slug: `personal-${session.userId.toLowerCase()}`, userId: session.userId },
 						});
 						return { data: { ...session, activeOrganizationId: company?.id } };
 					},

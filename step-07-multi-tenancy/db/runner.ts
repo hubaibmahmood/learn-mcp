@@ -18,8 +18,20 @@ const LOCK_KEY = 5_050_505; // any number, as long as every run uses the same on
 
 export type MigrationResult = { applied: string[]; skipped: string[] };
 
+export type MigrationFile = { name: string; sql: string };
+
+/** The numbered .sql files in a folder, in order. */
+export async function readMigrationFiles(dir: string): Promise<MigrationFile[]> {
+	const names = (await readdir(dir)).filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name)).sort();
+	return Promise.all(names.map(async (name) => ({ name, sql: await readFile(join(dir, name), "utf8") })));
+}
+
 export async function applyMigrations(client: Client, dir: string, log: (message: string) => void = () => {}): Promise<MigrationResult> {
-	const files = (await readdir(dir)).filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name)).sort();
+	return applyMigrationFiles(client, await readMigrationFiles(dir), log);
+}
+
+/** The same, for files already read (the tests have no disk to read from inside the Workers runtime). */
+export async function applyMigrationFiles(client: Client, files: MigrationFile[], log: (message: string) => void = () => {}): Promise<MigrationResult> {
 	const result: MigrationResult = { applied: [], skipped: [] };
 
 	// pg_advisory_lock waits for any other run to finish. It belongs to this connection and is released when it ends.
@@ -34,8 +46,7 @@ export async function applyMigrations(client: Client, dir: string, log: (message
 			(await client.query<{ name: string; checksum: string }>("SELECT name, checksum FROM public.schema_migrations")).rows.map((r) => [r.name, r.checksum]),
 		);
 
-		for (const name of files) {
-			const sql = await readFile(join(dir, name), "utf8");
+		for (const { name, sql } of files) {
 			const checksum = createHash("sha256").update(sql).digest("hex");
 			const recorded = done.get(name);
 			if (recorded !== undefined) {

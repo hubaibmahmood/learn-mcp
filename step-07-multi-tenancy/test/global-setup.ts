@@ -29,6 +29,10 @@ declare module "vitest" {
 		ownerDatabaseUrl: string;
 		/** The Worker's connector role: what Hyperdrive hands the tools. */
 		connectorDatabaseUrl: string;
+		/** The same three ways in, for the DEDICATED database (an enterprise company's own database, with the same migrations). */
+		dedicatedAdminUrl: string;
+		dedicatedOwnerUrl: string;
+		dedicatedConnectorUrl: string;
 		migrationCount: number;
 	}
 }
@@ -55,10 +59,13 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	// CREATEROLE lets the owner run migration 0005 (CREATE ROLE), as neondb_owner can. NOBYPASSRLS is explicit: forced policies apply to it.
 	await admin.query(`CREATE ROLE ${ownerRole} LOGIN CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD '${ownerPassword}'`);
 	await admin.query(`CREATE DATABASE ${name} OWNER ${ownerRole}`);
+	// A second database on the same server for the dedicated tier, owned by the same role, as on Neon.
+	const dedicatedName = `${name}_dedicated`;
+	await admin.query(`CREATE DATABASE ${dedicatedName} OWNER ${ownerRole}`);
 
-	const urlFor = (user: string, password: string | null) => {
+	const urlFor = (user: string, password: string | null, database = name) => {
 		const url = new URL(adminUrl);
-		url.pathname = `/${name}`;
+		url.pathname = `/${database}`;
 		url.username = user;
 		url.password = password ?? "";
 		return url.toString();
@@ -75,6 +82,16 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	} finally {
 		await client.end();
 	}
+	// The dedicated database gets the very same numbered migrations (what `npm run db:migrate-all` does for each company).
+	const dedicatedOwnerUrl = urlFor(ownerRole, ownerPassword, dedicatedName);
+	const dedicatedClient = new pg.Client({ connectionString: dedicatedOwnerUrl });
+	dedicatedClient.on("error", () => {});
+	await dedicatedClient.connect();
+	try {
+		await applyMigrations(dedicatedClient, migrationsDir);
+	} finally {
+		await dedicatedClient.end();
+	}
 	// Like the Neon SQL editor step: the migration creates the role without a password, then you give it one.
 	await admin.query(`ALTER ROLE ${CONNECTOR_ROLE} LOGIN PASSWORD '${connectorPassword}'`);
 
@@ -83,11 +100,18 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	project.provide("adminDatabaseUrl", adminDbUrl.toString());
 	project.provide("ownerDatabaseUrl", ownerUrl);
 	project.provide("connectorDatabaseUrl", urlFor(CONNECTOR_ROLE, connectorPassword));
+	const dedicatedAdminUrl = new URL(adminUrl);
+	dedicatedAdminUrl.pathname = `/${dedicatedName}`;
+	project.provide("dedicatedAdminUrl", dedicatedAdminUrl.toString());
+	project.provide("dedicatedOwnerUrl", dedicatedOwnerUrl);
+	project.provide("dedicatedConnectorUrl", urlFor(CONNECTOR_ROLE, connectorPassword, dedicatedName));
 
 	return async () => {
 		await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+		await admin.query(`DROP DATABASE IF EXISTS ${dedicatedName} WITH (FORCE)`);
 		await admin.query(`DROP ROLE IF EXISTS ${ownerRole}`).catch(() => {});
 		await admin.query(`DROP ROLE IF EXISTS ${CONNECTOR_ROLE}`).catch(() => {});
+		await admin.query("DROP ROLE IF EXISTS stockroom_step6_app").catch(() => {});
 		await admin.end();
 	};
 }

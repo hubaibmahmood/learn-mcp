@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Caller } from "../src/caller";
+import type { Caller } from "./helpers";
 import { query, seedCompany, withDb } from "./db-helpers";
 import { callToolAs, rpcAs } from "./helpers";
 
