@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+dist/
+.dev.vars
+.cloudflare/
+.DS_Store
+.db.env
+*.secrets.json
