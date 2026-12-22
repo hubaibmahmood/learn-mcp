@@ -1,0 +1,18 @@
+{
+  "harbor": [
+    { "question": "How much money off can a brand new client get on a first order?", "expect": { "document": "discounts", "line": 3 } },
+    { "question": "I want to take 20 percent off a quote. Whose approval do I need?", "expect": { "document": "discounts", "line": 5 } },
+    { "question": "A buyer opened the item and it works fine. Can they send it back?", "expect": { "document": "returns", "line": 4 } },
+    { "question": "How many working days until a refund is paid to the client?", "expect": { "document": "returns", "line": 7 } },
+    { "question": "What happens to an account with an overdue invoice?", "expect": { "document": "credit-terms", "line": 6 } },
+    { "question": "Which holidays does the office close for?", "expect": "abstain" }
+  ],
+  "summit": [
+    { "question": "Can I give a 5% discount to a new customer on their first order?", "expect": { "document": "discounts", "line": 3 } },
+    { "question": "Can discounts be combined with a promotional price?", "expect": { "document": "discounts", "line": 6 } },
+    { "question": "Can a client give back something that was custom made for them?", "expect": { "document": "returns", "line": 6 } },
+    { "question": "Can unopened items be returned for store credit?", "expect": { "document": "returns", "line": 3 } },
+    { "question": "What is the credit limit for an account customer?", "expect": { "document": "credit-terms", "line": 5 } },
+    { "question": "Is there a dress code for warehouse staff?", "expect": "abstain" }
+  ]
+}
