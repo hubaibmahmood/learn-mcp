@@ -18,6 +18,18 @@ export async function setTenant(client: pg.Client, orgId: string): Promise<void>
 	await client.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
 }
 
+// An HNSW index picks its candidates BEFORE row-level security and the WHERE drop other companies' rows, so a small company
+// in a big table could get fewer results than it should. From pgvector 0.8, an iterative scan keeps looking until it has
+// enough. On an older pgvector this does nothing. The setting lasts for this transaction only, like the company above.
+export const ITERATIVE_SCAN_SQL = `
+	SELECT set_config('hnsw.iterative_scan', 'strict_order', true)
+	FROM pg_extension
+	WHERE extname = 'vector' AND string_to_array(extversion, '.')::int[] >= ARRAY[0, 8]`;
+
+export async function useIterativeScan(client: pg.Client): Promise<void> {
+	await client.query(ITERATIVE_SCAN_SQL);
+}
+
 /**
  * Opens a connection and ONE transaction for ONE company, runs `work`, commits, and closes the connection.
  * Anything that throws rolls everything back. Reads run in a READ ONLY transaction with a short time limit, so even a

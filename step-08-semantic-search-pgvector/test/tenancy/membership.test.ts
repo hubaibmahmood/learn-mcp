@@ -27,6 +27,9 @@ const honestArgs: Record<string, Record<string, unknown>> = {
 	update_company_settings: { currency: "EUR" },
 	invite_member: { email: "someone@example.com" },
 	remove_member: { email: "someone@example.com" },
+	search_sales_policy: { question: "what discount can a new customer get" },
+	find_products: { query: "mouse" },
+	add_policy_document: { title: "Discounts", text: "1. A new rule." },
 };
 
 describe("a token speaks for one company only", () => {

@@ -6,6 +6,7 @@ import { registerCompanyTools } from "./company";
 import { registerMembersTool } from "./members";
 import { registerOrderTools } from "./order-tools";
 import { registerSalesTools } from "./sales-tools";
+import { registerSearchTools } from "./search-tools";
 import { registerSettingsTools } from "./settings";
 import { registerWhoami } from "./whoami";
 
@@ -18,6 +19,7 @@ function createServer(): McpServer {
 	// when a tool runs, not when the server is built, so a request that never touches the database never needs it.
 	registerSalesTools(server);
 	registerOrderTools(server);
+	registerSearchTools(server);
 	registerWhoami(server);
 	registerMembersTool(server, env.DB);
 	registerCompanyTools(server, env.DB, getAdapter);

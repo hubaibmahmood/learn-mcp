@@ -70,6 +70,14 @@ export default async function setup(project: TestProject): Promise<() => Promise
 		url.password = password ?? "";
 		return url.toString();
 	};
+	// pgvector before version 0.7 or so can only be installed by a superuser on a plain Postgres. Neon lets the owner do it,
+	// so on Neon migration 0012 creates it. Here the admin creates it first and the migration's IF NOT EXISTS skips it.
+	for (const database of [name, dedicatedName]) {
+		const extension = new pg.Client({ connectionString: urlFor(decodeURIComponent(new URL(adminUrl).username), decodeURIComponent(new URL(adminUrl).password) || null, database) });
+		await extension.connect();
+		await extension.query("CREATE EXTENSION IF NOT EXISTS vector");
+		await extension.end();
+	}
 	const ownerUrl = urlFor(ownerRole, ownerPassword);
 	const client = new pg.Client({ connectionString: ownerUrl });
 	client.on("error", () => {});

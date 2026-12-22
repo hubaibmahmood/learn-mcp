@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["./.cloudflare/types/index.d.ts", "node", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src", "test", "db", "vitest.config.ts", ".cloudflare/types/index.d.ts"]
+  "include": ["src", "test", "db", "evals", "vitest.config.ts", ".cloudflare/types/index.d.ts"]
 }

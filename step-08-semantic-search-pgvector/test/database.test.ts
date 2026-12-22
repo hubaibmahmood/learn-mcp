@@ -20,6 +20,8 @@ describe("migrations", () => {
 			"0009_dedicated_databases.sql",
 			"0010_company_settings.sql",
 			"0011_rename_connector_role.sql",
+			"0012_semantic_search.sql",
+			"0013_vector_indexes.sql",
 		]);
 	});
 });

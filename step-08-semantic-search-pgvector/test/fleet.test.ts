@@ -12,7 +12,7 @@ import { query, withDb } from "./db-helpers";
 // Inside the Workers runtime there is no disk to read, so the numbered files come in as text, exactly as the runner would read them.
 const raw = import.meta.glob("../db/migrations/*.sql", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const migrations: MigrationFile[] = Object.keys(raw).sort().map((path) => ({ name: path.split("/").pop()!, sql: raw[path]! }));
-const MIGRATIONS = 11;
+const MIGRATIONS = 13;
 
 const sharedUrl = () => inject("ownerDatabaseUrl");
 const dedicatedUrl = () => inject("dedicatedOwnerUrl");
@@ -22,7 +22,7 @@ async function register(orgId: string, binding: string) {
 }
 
 describe("migrateFleet", () => {
-	it("reads all eleven migration files", () => {
+	it("reads all thirteen migration files", () => {
 		expect(migrations).toHaveLength(MIGRATIONS);
 	});
 
@@ -50,6 +50,14 @@ describe("migrateFleet", () => {
 		const owner = new URL(dedicatedUrl()).username;
 		await withDb((admin) => admin.query(`CREATE DATABASE ${fresh} OWNER ${owner}`));
 		try {
+			// As in global-setup: on a plain Postgres an admin installs pgvector; on Neon the owner can.
+			const admin = new URL(inject("adminDatabaseUrl"));
+			admin.pathname = `/${fresh}`;
+			const extension = new pg.Client({ connectionString: admin.toString() });
+			extension.on("error", () => {});
+			await extension.connect();
+			await extension.query("CREATE EXTENSION vector");
+			await extension.end();
 			const url = new URL(dedicatedUrl());
 			url.pathname = `/${fresh}`;
 			await register("org_fleet_new", "HYPERDRIVE_FLEET_NEW");

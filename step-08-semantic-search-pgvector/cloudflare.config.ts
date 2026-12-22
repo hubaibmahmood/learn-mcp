@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => ({
 				id: "de0e54022673489ba4adca6c30f8685d",
 				dev: { connectionString: process.env.DATABASE_URL_ENTERPRISE ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres" },
 			}),
+			// Workers AI: src/embed.ts calls @cf/baai/bge-m3 to turn questions and policy rules into embeddings.
+			AI: bindings.ai(),
 			// A cache for each company's settings, under org:<orgId>:settings (src/settings.ts). Create it with
 			// `npx cf kv namespaces create --title learn-mcp-step-08-settings` and paste the id.
 			SETTINGS_CACHE: bindings.kv({

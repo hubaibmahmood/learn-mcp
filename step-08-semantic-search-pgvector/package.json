@@ -11,7 +11,10 @@
     "test": "vitest run",
     "db:migrate": "node --env-file-if-exists=.db.env db/migrate.ts",
     "db:migrate-all": "node --env-file-if-exists=.db.env db/migrate-all.ts",
-    "db:seed": "node --env-file-if-exists=.db.env db/seed.ts"
+    "db:seed": "node --env-file-if-exists=.db.env db/seed.ts",
+    "embed": "node --env-file-if-exists=.db.env db/embed.ts",
+    "eval:retrieval": "node --env-file-if-exists=.db.env evals/run.ts",
+    "eval:codes": "node --env-file-if-exists=.db.env evals/codes.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.30",

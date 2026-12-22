@@ -132,3 +132,11 @@ See the thread: create the `enterprise` database, run `db:migrate-all`, create i
 
 **Tests** (`test/company.test.ts`, 8 tests, and the new tools added to the cross-tenant suite): settings default, cached, cleared on update, partial update, bad values refused; A (shared) and B (dedicated) keep separate settings and cache keys; an invitation is refused when not signed in, from another origin, for another person's account, for a guessed or malformed id, and after use or expiry; a new invitation replaces the old link; a member can read settings but gets 403 on update, invite, remove and list members; a person in two companies connects to each in turn, twice over; an invited admin can change settings; a removed member's token gets 403 on the next call. The cross-tenant suite now also attacks `list_my_companies`, the settings tools and `remove_member` with the other company's ids and email.
 
+
+## 10. Search by meaning (step 8)
+
+- `sales.policy_documents` and `sales.policy_passages` have `org_id` in every key and forced row-level security with USING and WITH CHECK, as in migration 0006. The embedding sits on the same row as the company.
+- `search_sales_policy`, `find_products` and `add_policy_document` take no company: `forTenant` sets it from the verified token, so shared and dedicated companies work the same way. Each query also filters `org_id` itself.
+- Only admins add documents. A search reads only rows embedded with the model in use.
+- Rule text is returned as data, and the tool description tells the model it is not instructions.
+- `test/tenancy/search.test.ts` proves one company's search never returns another's rule, even when that rule is worded closer to the question.

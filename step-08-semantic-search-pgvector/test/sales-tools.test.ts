@@ -25,7 +25,7 @@ describe("tool list", () => {
 	it("offers the sales tools and no longer any notes tools", async () => {
 		const { result } = await rpcAs(demo, "tools/list", {});
 		const names = result.tools.map((t: { name: string }) => t.name).sort();
-		expect(names).toEqual(["answer_business_question", "compare_designs", "create_order", "describe_schema", "get_company_settings", "get_sales_summary", "invite_member", "list_company_members", "list_my_companies", "list_orders", "remove_member", "update_company_settings", "whoami"]);
+		expect(names).toEqual(["add_policy_document", "answer_business_question", "compare_designs", "create_order", "describe_schema", "find_products", "get_company_settings", "get_sales_summary", "invite_member", "list_company_members", "list_my_companies", "list_orders", "remove_member", "search_sales_policy", "update_company_settings", "whoami"]);
 		for (const tool of result.tools.filter((t: { name: string }) => ["answer_business_question", "compare_designs", "describe_schema"].includes(t.name))) {
 			expect(tool.annotations.readOnlyHint).toBe(true);
 			// No tool takes a company, a user or SQL as input.
@@ -36,11 +36,11 @@ describe("tool list", () => {
 });
 
 describe("describe_schema", () => {
-	it("lists the five normalized tables with composite keys that start with org_id", async () => {
+	it("lists the business tables with composite keys that start with org_id", async () => {
 		const result = await callToolAs(demo, "describe_schema", {});
 		expect(result.isError).toBeUndefined();
 		const tables = result.structuredContent.tables as { name: string; primaryKey: string[]; foreignKeys: { columns: string[]; references: string }[] }[];
-		expect(tables.map((t) => t.name).sort()).toEqual(["categories", "customers", "order_items", "orders", "products"]);
+		expect(tables.map((t) => t.name).sort()).toEqual(["categories", "customers", "order_items", "orders", "policy_documents", "policy_passages", "products"]);
 		for (const t of tables) expect(t.primaryKey[0]).toBe("org_id");
 		const items = tables.find((t) => t.name === "order_items")!;
 		expect(items.foreignKeys).toContainEqual({ columns: ["org_id", "order_id"], references: "sales.orders" });

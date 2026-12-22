@@ -8,6 +8,9 @@ import { inject } from "vitest";
 // The enterprise company's own database, reached through its own Hyperdrive binding, as in cloudflare.config.ts.
 (env as unknown as { HYPERDRIVE_ENTERPRISE: { connectionString: string } }).HYPERDRIVE_ENTERPRISE = { connectionString: inject("dedicatedConnectorUrl") };
 
+// The test embedder: no network, no Cloudflare login, the same numbers every run.
+(env as unknown as { EMBEDDINGS: string }).EMBEDDINGS = "test";
+
 // Page cursors are signed with a key derived from BETTER_AUTH_SECRET. A real run gets it from .dev.vars; a checkout without
 // one still gets a fixed test value, so the order tools can be tested without any secret on disk.
 const testEnv = env as unknown as { BETTER_AUTH_SECRET?: string };

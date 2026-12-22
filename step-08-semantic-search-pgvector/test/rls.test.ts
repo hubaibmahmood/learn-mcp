@@ -7,6 +7,7 @@ import { query, withDb, withRole } from "./db-helpers";
 const TABLES = [
 	"staging.flat_sales", "staging.flat_sales_1nf", "staging.orders_2nf", "staging.products_2nf", "staging.order_items_2nf",
 	"sales.customers", "sales.categories", "sales.products", "sales.orders", "sales.order_items",
+	"sales.policy_documents", "sales.policy_passages",
 ];
 
 describe("the policies", () => {

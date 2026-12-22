@@ -17,7 +17,7 @@ export async function copyDemoSales(client: Client, target: string, source = "or
 		["staging.order_items_2nf", ["order_no", "product_name", "quantity", "unit_price"]],
 		["sales.customers", ["customer_id", "name", "email", "city"]],
 		["sales.categories", ["category_id", "name"]],
-		["sales.products", ["product_id", "category_id", "name", "list_price"]],
+		["sales.products", ["product_id", "category_id", "name", "list_price", "description"]],
 		["sales.orders", ["order_id", "order_no", "customer_id", "ordered_on"]],
 		["sales.order_items", ["order_id", "product_id", "quantity", "unit_price"]],
 	];

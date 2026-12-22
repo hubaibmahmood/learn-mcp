@@ -38,7 +38,7 @@ export function registerSalesTools(server: McpServer): void {
 		{
 			title: "Describe the sales database",
 			description:
-				"Show how the sales database is organized: each table, its columns and types, its primary key and its foreign keys. Use it first when the user asks what data exists, how it is organized or why it is designed this way, or before you choose a question for answer_business_question. 'sales' is the clean normalized design (customers, categories, products, orders, order_items); 'staging' holds the old flat spreadsheet and the steps between. It describes structure only, never rows, so it cannot answer questions about the business numbers.",
+				"Show how the sales database is organized: each table, its columns and types, its primary key and its foreign keys. Use it first when the user asks what data exists, how it is organized or why it is designed this way, or before you choose a question for answer_business_question. 'sales' is the clean normalized design (customers, categories, products, orders, order_items, policy_documents, policy_passages); 'staging' holds the old flat spreadsheet and the steps between. It describes structure only, never rows, so it cannot answer questions about the business numbers.",
 			inputSchema: z.object({
 				schema: z.enum(["sales", "staging"]).default("sales").describe("'sales' for the normalized tables (default), 'staging' for the flat spreadsheet and the intermediate forms."),
 			}),
@@ -159,8 +159,8 @@ type TableInfo = {
 
 // Reads structure from Postgres's own catalog. The schema name is a bind parameter, never pasted into SQL.
 async function readSchema(client: Client, schema: "sales" | "staging"): Promise<TableInfo[]> {
-	const columns = await client.query<{ table_name: string; column_name: string; data_type: string; is_nullable: string }>(
-		`SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
+	const columns = await client.query<{ table_name: string; column_name: string; data_type: string; udt_name: string; is_nullable: string }>(
+		`SELECT table_name, column_name, data_type, udt_name, is_nullable FROM information_schema.columns
 		 WHERE table_schema = $1 ORDER BY table_name, ordinal_position`,
 		[schema],
 	);
@@ -179,7 +179,8 @@ async function readSchema(client: Client, schema: "sales" | "staging"): Promise<
 	const tables = new Map<string, TableInfo>();
 	for (const c of columns.rows) {
 		const table = tables.get(c.table_name) ?? { name: c.table_name, columns: [], primaryKey: [], foreignKeys: [] };
-		table.columns.push({ name: c.column_name, type: c.data_type, nullable: c.is_nullable === "YES" });
+		table.columns.push({ name: c.column_name, // pgvector's column type is reported as "USER-DEFINED": name it.
+			type: c.data_type === "USER-DEFINED" ? c.udt_name : c.data_type, nullable: c.is_nullable === "YES" });
 		tables.set(c.table_name, table);
 	}
 	for (const k of constraints.rows) {
