@@ -2,7 +2,7 @@
 
 Live server: https://learn-mcp-step-08.hubaib.workers.dev/mcp
 
-Defence video: <link>
+Defence video: https://youtu.be/YZRbAX8TomA
 
 ## What I built and how to run it
 
@@ -68,6 +68,8 @@ search never returns another company's rule, even when that rule is worded close
 
 ## Reflection
 
-- What I learned:
-- What was hard, and how I got past it:
-- What I will learn next on my own:
+- What I learned: How is embeding being done and then used in giving reponse to the user. 
+
+- What was hard, and how I got past it: It was hard to follow how one search travels through the code, especially how forTenant takes my queries and runs them later. I traced it line by line until I saw that it connects, sets my company, runs my queries and then commits
+
+- What I will learn next on my own: I will learn how to split long documents into passages when they aren't written as numbered rules.
