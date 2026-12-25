@@ -51,6 +51,8 @@ function attempts(victim: Company, cursor?: string): Attempt[] {
 		{ tool: "list_orders", args: { customer: victim.secrets.orderNo } },
 		{ tool: "list_orders", args: { customer: "ONLY" } },
 		{ tool: "list_orders", args: { from: "2000-01-01", to: "2999-12-31", limit: 50 } },
+		{ tool: "open_order_form", args: {} },
+		{ tool: "open_order_form", args: sneaky },
 		{ tool: "describe_schema", args: { schema: "sales" } },
 		{ tool: "describe_schema", args: { schema: "staging" } },
 		{ tool: "create_order", args: { customer: victim.secrets.email, items: [{ product: victim.secrets.product, quantity: 1 }] } },

@@ -189,3 +189,7 @@ export const SUMMARY_SQL: Record<SummaryBy, string> = {
 
 // The same range as one row, so the model can say "in total" without adding up the groups itself.
 export const SUMMARY_TOTAL_SQL = `SELECT ${SUMMARY_MEASURES} ${SUMMARY_FROM}`;
+
+// The pick lists of the order form (src/order-form.ts): the company's customers and products, one more than the cap so the tool can say there are more.
+export const FORM_CUSTOMERS_SQL = `SELECT name, email FROM sales.customers WHERE org_id = $1 ORDER BY name, email LIMIT $2`;
+export const FORM_PRODUCTS_SQL = `SELECT name, list_price::float8 AS price FROM sales.products WHERE org_id = $1 ORDER BY name LIMIT $2`;

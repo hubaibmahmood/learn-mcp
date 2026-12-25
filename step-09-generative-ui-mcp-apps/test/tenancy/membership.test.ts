@@ -19,6 +19,7 @@ const honestArgs: Record<string, Record<string, unknown>> = {
 	describe_schema: {},
 	answer_business_question: { question: "average_order_value" },
 	compare_designs: { question: "best_customers" },
+	open_order_form: {},
 	create_order: { customer: "nobody@example.com", items: [{ product: "nothing", quantity: 1 }] },
 	list_company_members: {},
 	whoami: {},

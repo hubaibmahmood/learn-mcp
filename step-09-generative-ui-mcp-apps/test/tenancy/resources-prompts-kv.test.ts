@@ -61,11 +61,17 @@ describe.each([["A", "B"], ["B", "A"]] as const)("company %s tries to reach comp
 		}
 	});
 
-	it("reads, as the attacker, every resource the victim can list (none today)", async () => {
+	it("reads, as the attacker, every resource the victim can list (only the shared widget pages)", async () => {
 		const listed = (await callMcp(victim().token, "resources/list")).result?.resources as { uri: string }[] | undefined;
 		for (const { uri } of listed ?? []) {
 			const reply = await callMcp(attacker().token, "resources/read", { uri });
-			expect(reply.result?.contents ?? [], uri).toEqual([]);
+			if (uri.startsWith("ui://stockroom/")) {
+				// The widget pages are static and the same for every company: reading one gives the attacker the same page the victim gets, and no data.
+				const own = await callMcp(victim().token, "resources/read", { uri });
+				expect(reply.result?.contents?.[0]?.text, uri).toBe(own.result?.contents?.[0]?.text);
+			} else {
+				expect(reply.result?.contents ?? [], uri).toEqual([]);
+			}
 			expect(leaks(reply.text.split(uri).join(""), victim()), uri).toEqual([]);
 		}
 	});

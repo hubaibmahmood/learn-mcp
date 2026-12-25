@@ -1,3 +1,4 @@
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
@@ -5,6 +6,7 @@ import { openCursor, sealCursor } from "./cursor";
 import { getTenant } from "./tenant";
 import { forTenant } from "./for-tenant";
 import { describeFailure } from "./sales-tools";
+import { WIDGET_URIS } from "./widget-uris";
 import { LIST_ORDERS_SQL, SUMMARY_BY, SUMMARY_SQL, SUMMARY_TOTAL_SQL } from "./queries";
 
 // Three tools over the orders. The first two are READ-ONLY and keep their answers small. A model reads every byte a tool returns, so a list tool
@@ -64,7 +66,8 @@ const MAX_QUANTITY = 10_000;
 class Rejected extends Error {}
 
 export function registerOrderTools(server: McpServer): void {
-	server.registerTool(
+	registerAppTool(
+		server,
 		"list_orders",
 		{
 			title: "List orders",
@@ -97,6 +100,7 @@ export function registerOrderTools(server: McpServer): void {
 				nextCursor: z.string().optional(),
 			}),
 			annotations,
+			_meta: { ui: { resourceUri: WIDGET_URIS.ordersTable } },
 		},
 		async ({ from, to, customer, product, limit, cursor }, ctx) => {
 			const tenant = getTenant(ctx);
@@ -131,7 +135,8 @@ export function registerOrderTools(server: McpServer): void {
 		},
 	);
 
-	server.registerTool(
+	registerAppTool(
+		server,
 		"get_sales_summary",
 		{
 			title: "Summarize sales",
@@ -153,6 +158,7 @@ export function registerOrderTools(server: McpServer): void {
 				total: z.object({ orders: z.number(), units: z.number(), revenue: z.number() }),
 			}),
 			annotations,
+			_meta: { ui: { resourceUri: WIDGET_URIS.salesChart } },
 		},
 		async ({ group_by, from, to, limit }, ctx) => {
 			const tenant = getTenant(ctx);

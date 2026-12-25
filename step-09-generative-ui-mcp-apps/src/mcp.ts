@@ -4,11 +4,13 @@ import { env } from "cloudflare:workers";
 import { getAdapter } from "./auth-instance";
 import { registerCompanyTools } from "./company";
 import { registerMembersTool } from "./members";
+import { registerOrderFormTool } from "./order-form";
 import { registerOrderTools } from "./order-tools";
 import { registerSalesTools } from "./sales-tools";
 import { registerSearchTools } from "./search-tools";
 import { registerSettingsTools } from "./settings";
 import { registerWhoami } from "./whoami";
+import { registerWidgets } from "./widgets";
 
 // Builds a brand-new McpServer. The handler calls this for EVERY request, so no
 // server object (and nothing about a request) is ever shared between callers.
@@ -19,6 +21,9 @@ function createServer(): McpServer {
 	// when a tool runs, not when the server is built, so a request that never touches the database never needs it.
 	registerSalesTools(server);
 	registerOrderTools(server);
+	// The order form and the three widgets (the screens that show the orders, the sales chart and the form).
+	registerOrderFormTool(server);
+	registerWidgets(server);
 	registerSearchTools(server);
 	registerWhoami(server);
 	registerMembersTool(server, env.DB);
