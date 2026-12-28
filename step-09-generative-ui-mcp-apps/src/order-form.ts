@@ -18,10 +18,11 @@ export function registerOrderFormTool(server: McpServer): void {
 		{
 			title: "Open the order form",
 			description:
-				`Show the user an interactive order form in the chat, filled with the signed-in company's customers and products (up to ${MAX_CHOICES} of each). ` +
-				`Use it when the user wants to place or enter a new order and has not given every detail, so they can choose the customer and the products on screen and confirm. ` +
-				`The form creates the order itself when the user confirms it, so do not also call create_order for the same order. ` +
-				`When the user has already given the exact customer, products and quantities, call create_order directly instead.`,
+				`Open an interactive ORDER FORM in the chat, filled with the signed-in company's customers and products (up to ${MAX_CHOICES} of each), where the user chooses the customer and products, sets quantities, reviews and confirms. ` +
+				`Choose it when the user wants to create, enter, place, add or record a new order (or says "new order", "order form") and has not given the exact customer, products and quantities, or when they ask to fill in a form. ` +
+				`It only reads: the form itself creates the order when the user presses Place order, so never also call create_order for that order. ` +
+				`Do not use it to look at existing orders (use list_orders, which shows a table) or to compare sales (use get_sales_summary, which shows a chart). ` +
+				`When the user has already given the exact customer, products and quantities, call create_order directly instead. After calling it, say in one sentence that the form is open and wait for the user.`,
 			inputSchema: z.object({}),
 			outputSchema: z.object({
 				customers: z.array(z.object({ name: z.string(), email: z.string() })),

@@ -73,9 +73,11 @@ export function registerOrderTools(server: McpServer): void {
 			title: "List orders",
 			description:
 				`List the signed-in company's orders, newest first, one page at a time. Each row is one order: its number, date, customer, city, how many items it has and its total. ` +
+				`In a chat that can show it, this opens an interactive ORDERS TABLE with a Show more button, so the user sees the rows themselves. Choose it when the user asks to see, list, show, browse, find or look up orders ("show me last week's orders", "orders from Acme"). ` +
 				`Use it to find or browse specific orders. Filters are optional and combine: a date range, part of a customer's name (or their exact email) and part of a product's name. ` +
 				`A page holds at most ${MAX_PAGE} orders. When more orders match, the answer includes nextCursor: call the tool again with the SAME filters and that cursor to get the next page. ` +
-				`Do not use it to add up money or count orders over time (use get_sales_summary), and do not fetch every page when a summary answers the question.`,
+				`Do not use it to add up money or count orders over time or to compare groups (use get_sales_summary, which draws a chart), do not use it to enter a new order (use open_order_form), and do not fetch every page when a summary answers the question. ` +
+				`The table already shows the rows, so after calling it answer in a sentence or two instead of repeating every row.`,
 			inputSchema: z
 				.object({
 					...dateRange,
@@ -142,8 +144,8 @@ export function registerOrderTools(server: McpServer): void {
 			title: "Summarize sales",
 			description:
 				`Total the signed-in company's sales, grouped by month, by product or by customer, optionally inside a date range. Each group has its number of orders, units sold and revenue, and the answer also gives the overall total for the same range. ` +
-				`Use it for "how much", "which products or customers are biggest" and "how are we trending" questions. By month it returns the most recent months first; by product or customer it returns the biggest first. ` +
-				`It returns at most the number of groups you ask for and says when there are more. To look at individual orders use list_orders instead.`,
+				`In a chat that can show it, this opens a SALES CHART of revenue as bars, so the user sees the comparison at a glance. Choose it when the user asks for a chart, graph, trend, breakdown, ranking or comparison, or "how much", "which products or customers are biggest" and "how are we trending" questions. By month it returns the most recent months first; by product or customer it returns the biggest first. ` +
+				`It returns at most the number of groups you ask for and says when there are more. To look at individual orders use list_orders instead (it shows a table), and to place an order use open_order_form. The chart already shows the bars, so after calling it say what stands out in a sentence or two instead of repeating every number.`,
 			inputSchema: z
 				.object({
 					group_by: z.enum(SUMMARY_BY).describe("How to group: 'month', 'product' or 'customer'."),
@@ -188,7 +190,7 @@ export function registerOrderTools(server: McpServer): void {
 			title: "Create an order",
 			description:
 				`Record one new order for a customer of the signed-in company: the customer, one to ${MAX_ITEMS} products with a quantity each, and optionally the order date (today if left out). ` +
-				`Use it only when the user clearly asks to record or place an order, and read the details back to them first; it ADDS a real order and there is no tool to undo it. ` +
+				`It shows no screen of its own. Use it only when the user has already given the exact customer, products and quantities and clearly asks to record or place the order, and read the details back to them first. When details are missing or the user wants to choose on screen, call open_order_form instead, whose form calls this tool when the user confirms; it ADDS a real order and there is no tool to undo it. ` +
 				`Identify the customer by exact email or exact full name, and each product by its exact name (not case sensitive). Prices are never given: each line is priced at the product's current list price and that price is kept on the order. ` +
 				`If a customer or product is not found, the error lists names that exist, so correct the details and call again. Do not call it twice for the same order: a repeat creates a second order.`,
 			inputSchema: z
