@@ -1,0 +1,19 @@
+{
+  "products": [
+    { "code": "KB-87", "name": "Mechanical Keyboard KB-87", "description": "A compact typing keyboard with individual mechanical switches and no number pad." },
+    { "code": "KB-108", "name": "Mechanical Keyboard KB-108", "description": "A full size typing keyboard with individual mechanical switches and a number pad." },
+    { "code": "KB-180", "name": "Mechanical Keyboard KB-180", "description": "A low profile typing keyboard with quiet mechanical switches." },
+    { "code": "MN-2410", "name": "Monitor MN-2410", "description": "A 24 inch external screen for office work." },
+    { "code": "MN-2420", "name": "Monitor MN-2420", "description": "A 24 inch external screen with sharper resolution for design work." },
+    { "code": "MN-2714", "name": "Monitor MN-2714", "description": "A large external screen with room for several windows." },
+    { "code": "HP-700", "name": "Headphones HP-700", "description": "Over-ear headphones that block out surrounding noise." },
+    { "code": "HP-770", "name": "Headphones HP-770", "description": "Wireless over-ear headphones with noise blocking and a longer battery." },
+    { "code": "HB-4A", "name": "USB-C Hub HB-4A", "description": "An adapter that turns one port into four ports for drives and chargers." },
+    { "code": "HB-7C", "name": "USB-C Hub HB-7C", "description": "An adapter that turns one port into seven ports, including a screen output." }
+  ],
+  "questions": [
+    { "question": "Do we sell the KB-108?", "expect": "KB-108" },
+    { "question": "What is the MN-2420 for?", "expect": "MN-2420" },
+    { "question": "A customer is asking about part HB-7C", "expect": "HB-7C" }
+  ]
+}
